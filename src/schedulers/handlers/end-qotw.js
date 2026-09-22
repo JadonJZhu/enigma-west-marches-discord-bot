@@ -1,5 +1,6 @@
 const fs = require('fs').promises;
 const path = require('path');
+const { escapeMarkdown } = require('discord.js');
 const env = require('../../config/env');
 const logger = require('../../utils/logger');
 
@@ -74,6 +75,21 @@ async function sunday_end_qotw(client) {
 
             await qotwChannel.send(`${userMentions}\n${rewardMessage}`);
             logger.info('Reward message sent to previous respondents');
+
+            // Post participant handles to bot-testing. Failures here must not block clearing respondent IDs below.
+            try {
+                const botUpdatesChannel = await getBotUpdatesChannel(guild);
+                if (botUpdatesChannel) {
+                    const handles = await Promise.all(previousRespondents.map(async id => {
+                        const user = await client.users.fetch(id).catch(() => null);
+                        return user ? escapeMarkdown(user.username) : id;
+                    }));
+                    await botUpdatesChannel.send(`**qotw results**\n\n${handles.join('\n')}`);
+                    logger.info('QOTW participant list sent to bot-testing channel');
+                }
+            } catch (resultsError) {
+                logger.error('Failed to send QOTW participant list:', resultsError);
+            }
         } else {
             const botUpdatesChannel = await getBotUpdatesChannel(guild);
             if (botUpdatesChannel) {

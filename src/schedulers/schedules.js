@@ -7,7 +7,7 @@ const schedules = [
         cronExpression: '00 12 * * 0', // Sunday 12:00 PM
         timezone: 'America/Los_Angeles',
         description: 'Weekly Sunday downtime selection messages',
-        enabled: true
+        enabled: false
     },
     {
         name: 'sunday_end_qotw',

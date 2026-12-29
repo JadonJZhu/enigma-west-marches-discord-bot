@@ -8,11 +8,8 @@ All logs are stored in the `logs/` directory:
 
 - **`error-YYYY-MM-DD.log`** - Error-level logs only (rotates daily, kept for 30 days)
 - **`combined-YYYY-MM-DD.log`** - All logs including info, warn, and error (rotates daily, kept for 14 days)
-- **`exceptions.log`** - Uncaught exceptions (appends, no rotation)
-- **`rejections.log`** - Unhandled promise rejections (appends, no rotation)
-- **`pm2-combined.log`** - PM2 process logs (combined stdout/stderr)
-- **`pm2-out.log`** - PM2 stdout logs
-- **`pm2-error.log`** - PM2 stderr logs
+
+Uncaught exceptions and unhandled rejections are written to the error log. Console output goes to the systemd journal (see Running the Bot).
 
 ## Log Levels
 
@@ -22,40 +19,55 @@ The bot logs at different levels:
 - **INFO**: General information (command executions, scheduler events)
 - **DEBUG**: Detailed debugging information (only in development)
 
-## PM2 Management
+## Running the Bot
 
-### Starting the Bot with PM2
+In production the bot runs as a systemd user service called `discord-ewm-bot`. It restarts after a crash and starts at boot. It does not watch files, so restart it after changing code. `ecosystem.config.js` is left over from PM2 and is not used.
+
+### Managing the Service
 ```bash
-# Start with PM2 using the ecosystem config
-pm2 start ecosystem.config.js --env production
-
-# Or start directly
-pm2 start src/index.js --name "enigma-west-marches-discord-bot"
+systemctl --user status discord-ewm-bot
+systemctl --user restart discord-ewm-bot
+systemctl --user stop discord-ewm-bot
 ```
 
-### Monitoring Logs
+### Viewing Process Logs
+Startup messages, crashes and restarts go to the systemd journal, which limits its own size.
 ```bash
-# View real-time logs
-pm2 logs enigma-west-marches-discord-bot
+# Follow live
+journalctl --user -u discord-ewm-bot -f
 
-# View logs for a specific process
-pm2 logs 0
-
-# Monitor PM2 processes
-pm2 monit
+# Since a given time
+journalctl --user -u discord-ewm-bot --since "1 hour ago"
 ```
 
-### Log Management Commands
-```bash
-# Reload logs (useful if log files were deleted)
-pm2 reloadLogs
+### Setting Up on a New Machine
+Save this as `~/.config/systemd/user/discord-ewm-bot.service`:
+```ini
+[Unit]
+Description=Discord bot: ewm-bot
+After=network-online.target
 
-# Flush logs (clear log files)
-pm2 flush
+[Service]
+WorkingDirectory=%h/discord-bots/ewm-bot
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+Environment=NODE_ENV=production
+MemoryMax=1G
 
-# View log files location
-pm2 show enigma-west-marches-discord-bot
+[Install]
+WantedBy=default.target
 ```
+
+Then enable it:
+```bash
+loginctl enable-linger "$USER"
+systemctl --user daemon-reload
+systemctl --user enable --now discord-ewm-bot
+```
+
+Run the bot on one machine at a time, or both copies will respond.
 
 ## Environment Variables
 
@@ -111,13 +123,13 @@ grep "Command execution failed" logs/combined-*.log
 
 ### No Logs Appearing
 1. Check if the `logs/` directory exists and is writable
-2. Verify PM2 is running the correct process
-3. Check PM2 logs: `pm2 logs`
+2. Check that the service is running: `systemctl --user status discord-ewm-bot`
+3. Check the journal: `journalctl --user -u discord-ewm-bot -n 100`
 
 ### Logs Too Large
 - Logs automatically rotate daily
 - Adjust retention periods in `src/utils/logger.js` if needed
-- Use `pm2 flush` to clear PM2 logs manually
+- The systemd journal is managed separately and limits its own size
 
 ### Missing Error Details
 - Ensure `LOG_LEVEL` is set appropriately
@@ -127,6 +139,6 @@ grep "Command execution failed" logs/combined-*.log
 ## Development vs Production
 
 - **Development**: Colored console output, debug level logging
-- **Production**: File-only logging, info level and above
+- **Production**: Logs to files and the systemd journal, info level and above
 
 The logger automatically detects the environment and adjusts formatting accordingly.

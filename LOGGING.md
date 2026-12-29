@@ -21,7 +21,7 @@ The bot logs at different levels:
 
 ## Running the Bot
 
-In production the bot runs as a systemd user service called `discord-ewm-bot`. It restarts after a crash and starts at boot. It does not watch files, so restart it after changing code. `ecosystem.config.js` is left over from PM2 and is not used.
+In production the bot runs as a systemd user service called `discord-ewm-bot`. It restarts after a crash and starts at boot. It does not watch files, so restart it after changing code.
 
 ### Managing the Service
 ```bash
